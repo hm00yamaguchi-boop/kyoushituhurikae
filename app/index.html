@@ -748,41 +748,47 @@ async function openOffer(entryId) {
   }
   const o = offerData;
   if (!o.open) {
-    body.innerHTML = "<div class='warning'>" + (o.status === "完了" ? "このご案内は、お返事をいただき手続きが済んでいます。" : "このご案内は終了しました（お返事の期限が過ぎたか、取り消されました）。ご不明な点は教室へご連絡ください。") + "</div>";
+    body.innerHTML = "<div class='warning'>" + (o.status === "完了" ? "このご案内は、お返事をいただき手続きが済んでいます。" : "このご案内は終了しました（お返事の期限が過ぎたか、見送り・取り消しになりました）。ご不明な点は教室へご連絡ください。") + "</div>";
     return;
   }
   const many = o.children.length > o.seats;
   let html = "<div class='notice'><b>" + escapeHtml(o.classLabel) + "</b> のクラスに空きが出ました（" + o.seats + "名分）。<br>" +
-    escapeHtml(o.deadlineLabel) + "までにお返事ください。それまでお席を確保しています。<br>今回は見送る場合は、公式LINEのトークにその旨をご返信ください。</div>";
+    escapeHtml(o.deadlineLabel) + "までにお返事ください。それまでお席を確保しています。</div>";
   if (o.trialBookedLabel) {
-    html += "<div class='warning' style='margin-top:10px;'>体験のご予約：<b>" + escapeHtml(o.trialBookedLabel) + "</b><br>入会をお決めになったら、下から入会する日を選んでください。体験の日にちの変更・取り消しは、公式LINEのトークでご連絡ください。</div>";
+    html += "<div class='warning' style='margin-top:10px;'>体験のご予約：<b>" + escapeHtml(o.trialBookedLabel) + "</b><br>入会をお決めになったら、下から入会する日を選んでください。体験の日にちの変更は、公式LINEのトークでご連絡ください。</div>";
   }
-  html += "<h3 style='font-size:15px;margin:16px 0 4px;'>お子さま</h3>" + o.children.map(function(c) {
+  html += "<div id='offerChildren'><h3 style='font-size:15px;margin:16px 0 4px;'>お子さま</h3>" + o.children.map(function(c) {
     return "<div class='lessonRow'><label class='lessonChoice' style='margin:0;'>" +
       (many ? "<input type='checkbox' class='offerChild' value='" + c.no + "'>" : "<input type='checkbox' class='offerChild' value='" + c.no + "' checked disabled>") +
       "<span class='lessonName'>" + escapeHtml(c.name) + "</span></label>" + (o.isChange ? "" : offerChildFields(c)) + "</div>";
-  }).join("") + (many ? "<div class='sub'>空きは" + o.seats + "名分です。" + o.seats + "名まで選んでください。</div>" : "");
-  if ((o.trialDates || []).length) {
-    html += "<h3 style='font-size:15px;margin:16px 0 4px;'>どちらにしますか？</h3>" +
-      "<label class='offerLesson'><input type='radio' name='offerKind' value='join' onchange='onOfferKindChange()' checked>入会する</label>" +
-      "<label class='offerLesson'><input type='radio' name='offerKind' value='trial' onchange='onOfferKindChange()'>体験してから決める</label>";
-  }
-  html += "<label><span id='offerDateLabel'></span><select id='offerDate' onchange='onOfferDateChange()'></select></label>";
+  }).join("") + (many ? "<div class='sub'>空きは" + o.seats + "名分です。" + o.seats + "名まで選んでください。ご兄弟そろって空くまで待ちたい場合は、公式LINEのトークでご連絡ください。</div>" : "") + "</div>";
+  html += "<h3 style='font-size:15px;margin:16px 0 4px;'>どうされますか？</h3>" +
+      "<label class='offerLesson'><input type='radio' name='offerKind' value='join' onchange='onOfferKindChange()' checked>" + (o.isChange ? "クラスを移る" : "入会する") + "</label>" +
+      ((o.trialDates || []).length ? "<label class='offerLesson'><input type='radio' name='offerKind' value='trial' onchange='onOfferKindChange()'>体験してから決める</label>" : "") +
+      "<label class='offerLesson'><input type='radio' name='offerKind' value='decline' onchange='onOfferKindChange()'>今回は見送る</label>";
+  html += "<label id='offerDateBox'><span id='offerDateLabel'></span><select id='offerDate' onchange='onOfferDateChange()'></select></label>";
   html += "<div id='offerDetail'></div>";
   html += "<button class='primary' id='offerSubmit' onclick='submitOffer()' disabled>この内容で申し込む</button><div id='offerError' class='error hidden'></div>";
   body.innerHTML = html;
   onOfferKindChange();
 }
 
-// 「体験してから決める」を選んでいるか（新規入会の方だけ選べる）
-function offerIsTrial() {
+// 選んでいるもの：join（入会・クラスを移る）／trial（体験。新規入会の方だけ）／decline（見送る）
+function offerKind() {
   const el = document.querySelector("input[name='offerKind']:checked");
-  return !!el && el.value === "trial";
+  return el ? el.value : "join";
 }
+function offerIsTrial() { return offerKind() === "trial"; }
 
 // 入会／体験の切り替え：選べる日付と、入力してもらう項目を入れ替える
 function onOfferKindChange() {
   const trial = offerIsTrial();
+  const decline = offerKind() === "decline";
+  document.getElementById("offerChildren").classList.toggle("hidden", decline);
+  document.getElementById("offerDateBox").classList.toggle("hidden", decline);
+  document.getElementById("offerSubmit").className = decline ? "danger" : "primary";
+  document.getElementById("offerSubmit").style.width = decline ? "100%" : "";
+  document.getElementById("offerSubmit").style.marginTop = decline ? "14px" : "";
   document.getElementById("offerDateLabel").textContent = offerData.isChange ? "クラスを移る日" : trial ? "体験する日" : "入会する日（最初のレッスンの日）";
   document.getElementById("offerDate").innerHTML = "<option value=''>選んでください</option>" +
     (trial ? offerData.trialDates : offerData.dates).map(function(d) { return "<option value='" + d.date + "'>" + escapeHtml(d.label) + "</option>"; }).join("");
@@ -790,7 +796,46 @@ function onOfferKindChange() {
   document.getElementById("offerSubmit").textContent = trial ? "体験を申し込む" : "この内容で申し込む";
   document.getElementById("offerError").classList.add("hidden");
   onOfferDateChange();
+  if (decline) {
+    // 見送り：日にちは選ばない。ほかの希望があるときだけ、待ち続けるかを選んでもらう
+    const others = offerData.otherChoices || [];
+    document.getElementById("offerDetail").innerHTML =
+      (others.length ? "<h3 style='font-size:15px;margin:16px 0 4px;'>ほかのクラスの空き待ちは続けますか？</h3>" +
+        "<div class='sub' style='margin:0 0 6px;'>空き待ち中のクラス：<b>" + others.map(escapeHtml).join("・") + "</b></div>" +
+        "<label class='offerLesson'><input type='radio' name='offerKeep' value='keep' onchange='onOfferKeepChange()'>続ける（空きが出たらお知らせします）</label>" +
+        "<label class='offerLesson'><input type='radio' name='offerKeep' value='cancel' onchange='onOfferKeepChange()'>やめる（空き待ちをすべて取り消します）</label>" : "") +
+      "<div class='sub'>確保しているお席は、次の方へご案内します。" + (offerData.trialBookedLabel ? "これからの体験のご予約も取り消します。" : "") +
+      (others.length ? "" : "空き待ちのお申し込みは取り消しになります。") + "</div>";
+    document.getElementById("offerSubmit").textContent = "見送る";
+    document.getElementById("offerSubmit").disabled = others.length > 0;
+  }
   if (trial) document.getElementById("offerDetail").innerHTML = "<div class='sub'>体験日の1か月後まで、お席を確保します。体験の後、同じリンクから入会する日を選べます。</div>";
+}
+
+function onOfferKeepChange() { document.getElementById("offerSubmit").disabled = false; }
+
+// 見送りを送る
+async function submitDecline() {
+  const others = offerData.otherChoices || [];
+  const picked = document.querySelector("input[name='offerKeep']:checked");
+  if (others.length && !picked) return;
+  const keep = !!picked && picked.value === "keep";
+  if (!confirm(offerData.classLabel + " の空きを見送ります。\n" +
+    (keep ? "ほかのクラス（" + others.join("・") + "）の空き待ちは続けます。" : "空き待ちのお申し込みは、すべて取り消しになります。") + "\n\nよろしいですか？")) return;
+  const button = document.getElementById("offerSubmit");
+  button.disabled = true; button.textContent = "送信中...";
+  try {
+    const r = await offerApi("answerOffer", { entryId: offerData.id, answer: { kind: "decline", keepWaiting: keep } });
+    document.getElementById("offerBody").innerHTML = "<div class='parkDone'><div class='big'>見送りを受け付けました</div>" +
+      "<div class='sub' style='margin-top:8px;text-align:left;white-space:pre-wrap;'>" + escapeHtml(r.summary.join("\n")) + "</div></div>" +
+      "<div class='notice' style='margin-top:12px;'>お知らせいただき、ありがとうございました。</div>" +
+      (parentToken ? "<button class='secondary' style='width:100%;margin-top:12px;' onclick='reloadHome()'>ホームへ</button>" : "");
+  } catch (error) {
+    button.disabled = false; button.textContent = "見送る";
+    const errorBox = document.getElementById("offerError");
+    errorBox.textContent = error.message || String(error);
+    errorBox.classList.remove("hidden");
+  }
 }
 
 function offerChildFields(c) {
@@ -812,9 +857,14 @@ async function onOfferDateChange() {
   if (!date || !offerData.isChange) return;
   submit.disabled = true;
   detail.innerHTML = "<div class='loadingSmall'>確認しています...</div>";
+  // 読み込み中に日付や「見送る」へ切り替えられたら、この結果は使わない
+  const stale = function() { return offerKind() === "decline" || document.getElementById("offerDate").value !== date; };
   try {
-    offerPreview = await offerApi("previewOffer", { entryId: offerData.id, date: date });
+    const preview = await offerApi("previewOffer", { entryId: offerData.id, date: date });
+    if (stale()) return;
+    offerPreview = preview;
   } catch (error) {
+    if (stale()) return;
     detail.innerHTML = "<div class='error'>" + escapeHtml(error.message || String(error)) + "</div>";
     return;
   }
@@ -843,6 +893,7 @@ async function onOfferDateChange() {
 }
 
 async function submitOffer() {
+  if (offerKind() === "decline") return submitDecline();
   const o = offerData;
   const errorBox = document.getElementById("offerError");
   errorBox.classList.add("hidden");
@@ -882,7 +933,7 @@ async function submitOffer() {
     if (r.intro) sendIntro(r.intro, true);
     document.getElementById("offerBody").innerHTML = "<div class='parkDone'><div class='big'>" + (r.trial ? "体験のご予約を受け付けました" : "お申し込みを受け付けました") + "</div>" +
       "<div class='sub' style='margin-top:8px;text-align:left;white-space:pre-wrap;'>" + escapeHtml(r.summary.join("\n")) + "</div></div>" +
-      (r.trial ? "<div class='notice' style='margin-top:12px;'>お席は" + escapeHtml(r.deadlineLabel) + "まで確保しています。体験の後、LINEのお知らせと同じリンクから入会する日を選んでください。見送る場合は、公式LINEのトークにその旨をご返信ください。</div>" : "") +
+      (r.trial ? "<div class='notice' style='margin-top:12px;'>お席は" + escapeHtml(r.deadlineLabel) + "まで確保しています。体験の後、LINEのお知らせと同じリンクから入会する日を選んでください。見送る場合も、同じリンクからお知らせください。</div>" : "") +
       "<div class='notice' style='margin-top:12px;'>教室の担当者から、あらためてご連絡します。</div>" +
       (parentToken ? "<button class='secondary' style='width:100%;margin-top:12px;' onclick='reloadHome()'>ホームへ</button>" : "");
   } catch (error) {
