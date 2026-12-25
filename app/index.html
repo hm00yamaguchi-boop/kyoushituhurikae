@@ -681,7 +681,7 @@ function renderLesson(studentId) {
     return;
   }
   const item = items[i];
-  const cls = { "欠席": "absent", "振替": "transfer", "休講": "holiday" }[item.tag] || "";
+  const cls = { "欠席": "absent", "振替": "transfer", "休講": "holiday", "休会": "holiday" }[item.tag] || "";
   body.className = "lessonBody " + cls;
   body.innerHTML = "<span class='lead'></span><span class='date'>" + escapeHtml(item.label) + "</span>" +
     "<span class='lessonTag" + (item.tag ? "" : " spacer") + "'>" + escapeHtml(item.tag || "-") + "</span>";
